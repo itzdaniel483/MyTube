@@ -70,7 +70,7 @@ A secure, self-hosted video sharing application designed for private organizatio
     ```bash
     npm run install-all
     ```
-    *This will install dependencies for both the backend and frontend.*
+    *This installs everything: the root helper, the backend and the frontend.*
 
 ### Running the Application
 
@@ -80,7 +80,7 @@ Simply run from the project root:
 npm start
 ```
 
-This will start both the backend server (port 3000) and frontend client (port 5173) simultaneously.
+This starts the backend (port 5000) and the web page (port 5173) together.
 
 **Access the App**: Open your browser and navigate to `http://localhost:5173`.
 
