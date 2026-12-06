@@ -5,7 +5,7 @@ const path = require('path');
 const config = require('./config');
 
 const DB_FILE = path.resolve(config.dbPath);
-const EMPTY = () => ({ videos: [], categories: [], tags: [], users: [] });
+const EMPTY = () => ({ videos: [], categories: [], tags: [], users: [], watchProgress: [] });
 
 fs.mkdirSync(path.dirname(DB_FILE), { recursive: true });
 if (!fs.existsSync(DB_FILE)) fs.writeFileSync(DB_FILE, JSON.stringify(EMPTY(), null, 2), { mode: 0o600 });
@@ -13,7 +13,7 @@ if (!fs.existsSync(DB_FILE)) fs.writeFileSync(DB_FILE, JSON.stringify(EMPTY(), n
 const readDb = () => {
     if (!fs.existsSync(DB_FILE)) return EMPTY();
     const db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
-    for (const k of ['users', 'videos', 'categories', 'tags']) if (!Array.isArray(db[k])) db[k] = [];
+    for (const k of ['users', 'videos', 'categories', 'tags', 'watchProgress']) if (!Array.isArray(db[k])) db[k] = [];
     return db;
 };
 

@@ -38,9 +38,11 @@ test('DEMO_READONLY=1: browse yes, every change no, sign-out yes, db.json never 
     assert.equal((await (await req('GET', '/api/auth/config')).json()).readOnly, true);
     assert.equal((await req('GET', '/api/auth/me')).status, 200, 'signed-in admin can see who they are');
     assert.equal((await req('GET', '/api/videos')).status, 200, 'video list works');
+    assert.equal((await req('GET', '/api/history')).status, 200, 'empty watch history can be read');
     for (const [m, p, body] of [
         ['POST', '/api/upload'], ['POST', '/api/categories', { name: 'X' }], ['PUT', '/api/categories/Demo', { name: 'Y' }],
         ['DELETE', '/api/categories/Demo'], ['DELETE', '/api/videos/v1'], ['PATCH', '/api/videos/v1/restore'], ['PUT', '/api/videos/v1', { title: 'hacked' }],
+        ['PUT', '/api/videos/v1/progress', { seconds: 10, duration: 60 }], ['DELETE', '/api/history/v1'], ['DELETE', '/api/history'],
     ]) assert.equal((await req(m, p, body)).status, 403, `${m} ${p} is refused`);
     assert.equal((await req('POST', '/api/auth/logout')).status, 200, 'sign-out still works');
     assert.equal(dbHash(), before, 'db.json unchanged (no demo user records written)');
@@ -50,4 +52,15 @@ test('normal mode still allows changes', async (t) => {
     const { req } = await startServer(t, {});
     assert.equal((await (await req('GET', '/api/auth/config')).json()).readOnly, false);
     assert.equal((await req('POST', '/api/categories', { name: 'NewOne' })).status, 200);
+    assert.equal((await req('PUT', '/api/videos/v1/progress', { seconds: 10, duration: 60 })).status, 200);
+    assert.equal((await req('PUT', '/api/videos/v1/progress', { seconds: 20, duration: 60 })).status, 429, 'progress writes are rate limited');
+    await new Promise((r) => setTimeout(r, 1050));
+    assert.equal((await req('PUT', '/api/videos/v1/progress', { seconds: 20, duration: 60 })).status, 200);
+    const videos = await (await req('GET', '/api/videos')).json();
+    assert.equal(videos[0].viewCount, 1, 'repeat progress from one person counts as one view');
+    const history = await (await req('GET', '/api/history')).json();
+    assert.equal(history.length, 1); assert.equal(history[0].seconds, 20); assert.equal(history[0].video.id, 'v1');
+    assert.equal((await req('PUT', '/api/videos/v1/progress', { seconds: -1, duration: 60 })).status, 400);
+    assert.equal((await req('DELETE', '/api/history/v1')).status, 200);
+    assert.deepEqual(await (await req('GET', '/api/history')).json(), []);
 });

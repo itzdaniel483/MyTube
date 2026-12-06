@@ -185,8 +185,63 @@ const parseTags = (t) => { try { const a = typeof t === 'string' ? JSON.parse(t)
 
 app.get('/api/videos', requireAuth, (req, res) => {
     const db = readDb();
-    const activeVideos = db.videos.filter(v => !v.deleted);
+    const activeVideos = db.videos.filter(v => !v.deleted).map(v => ({
+        ...v,
+        viewCount: db.watchProgress.filter(p => p.videoId === v.id && p.viewed).length,
+    }));
     res.json(activeVideos);
+});
+
+// Per-person playback state. A view is counted once per signed-in person/video,
+// after at least five seconds has been watched; repeated progress pings and health
+// checks cannot inflate it. Public read-only demos are blocked by the global guard.
+const progressWrites = new Map();
+app.put('/api/videos/:id/progress', requireAuth, express.json({ limit: '2kb' }), (req, res) => {
+    const db = readDb();
+    const video = db.videos.find(v => v.id === req.params.id && !v.deleted);
+    if (!video) return res.status(404).json({ error: 'Video not found' });
+    const seconds = Number(req.body?.seconds), duration = Number(req.body?.duration);
+    if (!Number.isFinite(seconds) || !Number.isFinite(duration) || seconds < 0 || duration <= 0 || duration > 86400 || seconds > duration + 5) {
+        return res.status(400).json({ error: 'Invalid playback progress' });
+    }
+    const rateKey = `${req.user.id}:${video.id}`, nowMs = Date.now();
+    if (nowMs - (progressWrites.get(rateKey) || 0) < 1000) return res.status(429).json({ error: 'Progress updated too quickly' });
+    progressWrites.set(rateKey, nowMs);
+    const now = new Date().toISOString();
+    let row = db.watchProgress.find(p => p.userId === req.user.id && p.videoId === video.id);
+    if (!row) {
+        row = { userId: req.user.id, videoId: video.id, seconds: 0, duration, viewed: false, updatedAt: now };
+        db.watchProgress.push(row);
+    }
+    row.seconds = Math.min(seconds, duration);
+    row.duration = duration;
+    row.viewed = row.viewed || seconds >= 5;
+    row.completed = seconds / duration >= 0.95;
+    row.updatedAt = now;
+    writeDb(db);
+    res.json({ seconds: row.seconds, duration: row.duration, completed: row.completed });
+});
+
+app.get('/api/history', requireAuth, (req, res) => {
+    const db = readDb();
+    const videos = new Map(db.videos.filter(v => !v.deleted).map(v => [v.id, v]));
+    const items = db.watchProgress.filter(p => p.userId === req.user.id && videos.has(p.videoId))
+        .sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)))
+        .slice(0, 200)
+        .map(p => ({ ...p, video: videos.get(p.videoId) }));
+    res.json(items);
+});
+
+app.delete('/api/history/:videoId', requireAuth, (req, res) => {
+    const db = readDb();
+    db.watchProgress = db.watchProgress.filter(p => !(p.userId === req.user.id && p.videoId === req.params.videoId));
+    writeDb(db); res.json({ ok: true });
+});
+
+app.delete('/api/history', requireAuth, (req, res) => {
+    const db = readDb();
+    db.watchProgress = db.watchProgress.filter(p => p.userId !== req.user.id);
+    writeDb(db); res.json({ ok: true });
 });
 
 app.post('/api/upload', requireAuth, upload.single('video'), (req, res) => {

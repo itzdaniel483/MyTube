@@ -13,12 +13,14 @@ export default {
           700: '#27272a',
         },
         primary: {
-          500: '#6366f1', // Indigo
-          600: '#4f46e5',
+          400: '#d0654d',
+          500: '#b94a35', // terracotta
+          600: '#a63f2b',
+          700: '#8f3524',
         }
       },
       fontFamily: {
-        sans: ['Inter', 'sans-serif'],
+        sans: ['-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', '"Helvetica Neue"', 'Arial', 'sans-serif'],
       }
     },
   },

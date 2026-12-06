@@ -1,0 +1,82 @@
+<!DOCTYPE html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MyTube new look</title>
+<style>
+:root{--bg:#0d0d12;--panel:#15151c;--panel2:#1c1c25;--line:#262633;--ink:#f4f4f7;--mut:#9a9aae;--acc:#7c6cff;--acc2:#a78bfa;--ok:#34d399}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif}
+.screen{display:none}.screen.on{display:block}
+.top{height:64px;display:flex;align-items:center;gap:18px;padding:0 24px;border-bottom:1px solid var(--line);position:sticky;top:0;background:rgba(13,13,18,.92);backdrop-filter:blur(8px);z-index:2}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px;letter-spacing:-.02em;white-space:nowrap}.logo i{width:32px;height:32px;border-radius:9px;background:linear-gradient(135deg,var(--acc),#ec4899);display:grid;place-items:center;font-style:normal;font-size:14px}
+.search{flex:1;max-width:620px;margin:0 auto;height:42px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);display:flex;align-items:center;padding:0 18px;color:var(--mut);gap:10px}
+.btn{height:40px;padding:0 16px;border-radius:999px;display:inline-flex;align-items:center;gap:8px;font-weight:700;border:1px solid var(--line);background:var(--panel2);color:var(--ink);white-space:nowrap}.btn.p{background:var(--acc);border-color:var(--acc)}
+.av{width:36px;height:36px;border-radius:50%;background:#f59e0b;color:#111;display:grid;place-items:center;font-weight:800;font-size:13px;flex:none}
+.shell{display:grid;grid-template-columns:232px 1fr}.side{padding:16px 12px;border-right:1px solid var(--line);min-height:calc(100vh - 64px)}
+.side a{display:flex;gap:12px;align-items:center;padding:10px 14px;border-radius:10px;color:var(--mut);font-weight:600;text-decoration:none}.side a.on{background:var(--panel2);color:var(--ink)}.side .h{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);padding:18px 14px 6px}
+.side .n{margin-left:auto;font-size:12px;background:var(--panel2);border-radius:99px;padding:1px 8px}
+main{padding:22px 28px;min-width:0}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:22px}.chips span{padding:7px 14px;border-radius:99px;background:var(--panel2);border:1px solid var(--line);font-weight:600;font-size:14px;white-space:nowrap}.chips span.on{background:var(--ink);color:#111;border-color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:26px 18px}
+.card .th{position:relative;border-radius:14px;overflow:hidden;aspect-ratio:16/9;background:#000}.card .th img{width:100%;height:100%;object-fit:cover;display:block}
+.dur{position:absolute;right:8px;bottom:8px;background:rgba(0,0,0,.8);font-size:12px;font-weight:700;padding:2px 6px;border-radius:5px}
+.prog{position:absolute;left:0;bottom:0;height:4px;background:var(--acc)}
+.meta{display:flex;gap:12px;margin-top:12px}.meta b{display:block;font-size:15px;line-height:1.3}.meta div span{display:block;font-size:13px;color:var(--mut);margin-top:3px}.meta .av{margin-top:2px}
+.sec{display:flex;align-items:baseline;gap:12px;margin:0 0 14px}.sec h2{margin:0;font-size:19px}.sec a{color:var(--acc2);font-size:14px;font-weight:600}
+.row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-bottom:34px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:24px}
+.player{aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:#000;position:relative}.player img{width:100%;height:100%;object-fit:cover}
+.ctrl{position:absolute;left:0;right:0;bottom:0;padding:14px 16px;background:linear-gradient(transparent,rgba(0,0,0,.85));display:flex;align-items:center;gap:14px;font-size:13px}.bar{flex:1;height:4px;border-radius:9px;background:rgba(255,255,255,.3);position:relative}.bar i{position:absolute;left:0;top:0;bottom:0;width:38%;background:var(--acc);border-radius:9px}
+h1{font-size:22px;margin:16px 0 8px}.acts{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.desc{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-top:14px;color:var(--mut)}
+.tag{display:inline-block;padding:3px 10px;border-radius:99px;background:var(--panel2);font-size:12px;font-weight:600;margin-right:6px;color:var(--ink)}
+.up{display:flex;flex-direction:column;gap:12px}.mini{display:grid;grid-template-columns:168px 1fr;gap:10px}.mini .th{aspect-ratio:16/9;border-radius:10px;overflow:hidden}.mini img{width:100%;height:100%;object-fit:cover}.mini b{font-size:14px;line-height:1.3}.mini span{font-size:12px;color:var(--mut);display:block;margin-top:2px}
+.phone{width:390px;margin:0 auto;min-height:844px;background:var(--bg);position:relative;border-left:1px solid var(--line);border-right:1px solid var(--line)}
+.ptop{height:56px;display:flex;align-items:center;gap:12px;padding:0 14px;border-bottom:1px solid var(--line)}.ptop .ic{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--panel2);margin-left:auto}
+.pbody{padding:12px 14px 90px}.pcard{margin-bottom:22px}
+.tabs{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:390px;height:68px;border-top:1px solid var(--line);background:rgba(13,13,18,.96);display:grid;grid-template-columns:repeat(4,1fr);text-align:center;font-size:11px;color:var(--mut);padding-top:10px}.tabs div b{display:block;font-size:20px;color:var(--mut)}.tabs .on,.tabs .on b{color:var(--ink)}
+.tabs .plus b{width:44px;height:30px;margin:0 auto;border-radius:10px;background:var(--acc);color:#fff;line-height:30px;font-size:20px}
+.label{position:fixed;right:12px;bottom:12px;background:#000;color:#fff;font-size:12px;padding:5px 10px;border-radius:6px;opacity:.75}
+</style></head><body>
+
+<section class="screen" id="l1">
+<div class="top"><div class="logo"><i>▶</i>MyTube</div><div class="search">🔍 Search videos, tags, people</div><span class="btn p">＋ Upload</span><span class="av">AA</span></div>
+<div class="shell"><nav class="side"><a class="on">🏠 Home</a><a>🕘 Continue watching <span class="n">2</span></a><a>📁 My videos <span class="n">3</span></a><a>🎞️ Playlists</a><div class="h">Admin</div><a>👥 Users</a><a>⚙️ Settings</a><a>🗑️ Trash</a></nav>
+<main>
+ <div class="chips"><span class="on">All</span><span>Generative</span><span>Test patterns</span><span>Ambient</span><span>#simulation</span><span>#colour</span><span>#calibration</span></div>
+ <div class="sec"><h2>Continue watching</h2></div>
+ <div class="row">
+  <div class="card"><div class="th"><img src="thumb-6b1f0c2e-0001-4a00-9000-000000000001.png"><span class="dur">0:12</span><span class="prog" style="width:62%"></span></div><div class="meta"><span class="av">AA</span><div><b>Mandelbrot zoom</b><span>Alex · 4 views · 1 Oct</span></div></div></div>
+  <div class="card"><div class="th"><img src="thumb-6b1f0c2e-0005-4a00-9000-000000000005.png"><span class="dur">0:12</span><span class="prog" style="width:25%"></span></div><div class="meta"><span class="av" style="background:#34d399">SV</span><div><b>Gradient drift</b><span>Sam · 2 views · 5 Oct</span></div></div></div>
+ </div>
+ <div class="sec"><h2>Latest</h2><a>See all</a></div>
+ <div class="grid">
+  <div class="card"><div class="th"><img src="thumb-6b1f0c2e-0006-4a00-9000-000000000006.png"><span class="dur">0:12</span></div><div class="meta"><span class="av">AA</span><div><b>Cellular automaton</b><span>Alex · 9 views · 6 Oct</span></div></div></div>
+  <div class="card"><div class="th"><img src="thumb-6b1f0c2e-0005-4a00-9000-000000000005.png"><span class="dur">0:12</span></div><div class="meta"><span class="av" style="background:#34d399">SV</span><div><b>Gradient drift</b><span>Sam · 2 views · 5 Oct</span></div></div></div>
+  <div class="card"><div class="th"><img src="thumb-6b1f0c2e-0004-4a00-9000-000000000004.png"><span class="dur">0:12</span></div><div class="meta"><span class="av">AA</span><div><b>SMPTE bars</b><span>Alex · 12 views · 4 Oct</span></div></div></div>
+  <div class="card"><div class="th"><img src="thumb-6b1f0c2e-0003-4a00-9000-000000000003.png"><span class="dur">0:12</span></div><div class="meta"><span class="av">AA</span><div><b>Colour test card</b><span>Alex · 7 views · 3 Oct</span></div></div></div>
+  <div class="card"><div class="th"><img src="thumb-6b1f0c2e-0002-4a00-9000-000000000002.png"><span class="dur">0:12</span></div><div class="meta"><span class="av" style="background:#34d399">SV</span><div><b>Game of Life</b><span>Sam · 3 views · 2 Oct</span></div></div></div>
+  <div class="card"><div class="th"><img src="thumb-6b1f0c2e-0001-4a00-9000-000000000001.png"><span class="dur">0:12</span></div><div class="meta"><span class="av">AA</span><div><b>Mandelbrot zoom</b><span>Alex · 4 views · 1 Oct</span></div></div></div>
+ </div>
+</main></div><span class="label">1 · Home (desktop)</span></section>
+
+<section class="screen" id="l2">
+<div class="top"><div class="logo"><i>▶</i>MyTube</div><div class="search">🔍 Search videos, tags, people</div><span class="btn p">＋ Upload</span><span class="av">AA</span></div>
+<main><div class="hero">
+ <div><div class="player"><img src="thumb-6b1f0c2e-0001-4a00-9000-000000000001.png"><div class="ctrl">▶ <span>0:04 / 0:12</span><div class="bar"><i></i></div>🔊 ⛶</div></div>
+  <h1>Mandelbrot zoom</h1>
+  <div class="acts"><span class="av">AA</span><div><b>Alex</b><div style="font-size:13px;color:var(--mut)">4 views · 1 Oct 2026</div></div><span style="flex:1"></span><span class="btn">🔗 Share</span><span class="btn">＋ Playlist</span><span class="btn">✏️ Edit</span></div>
+  <div class="desc"><span class="tag">Generative</span><span class="tag">#fractal</span><span class="tag">#maths</span><p style="margin:10px 0 0">A slow zoom into the Mandelbrot set.</p></div></div>
+ <div class="up"><b>Up next</b>
+  <div class="mini"><div class="th"><img src="thumb-6b1f0c2e-0002-4a00-9000-000000000002.png"></div><div><b>Game of Life</b><span>Sam · 3 views</span></div></div>
+  <div class="mini"><div class="th"><img src="thumb-6b1f0c2e-0006-4a00-9000-000000000006.png"></div><div><b>Cellular automaton</b><span>Alex · 9 views</span></div></div>
+  <div class="mini"><div class="th"><img src="thumb-6b1f0c2e-0005-4a00-9000-000000000005.png"></div><div><b>Gradient drift</b><span>Sam · 2 views</span></div></div>
+  <div class="mini"><div class="th"><img src="thumb-6b1f0c2e-0003-4a00-9000-000000000003.png"></div><div><b>Colour test card</b><span>Alex · 7 views</span></div></div></div>
+</div></main><span class="label">2 · Watch page</span></section>
+
+<section class="screen" id="l3">
+<div class="phone"><div class="ptop"><div class="logo" style="font-size:18px"><i>▶</i>MyTube</div><span class="ic">🔍</span><span class="av">AA</span></div>
+ <div class="pbody"><div class="chips"><span class="on">All</span><span>Generative</span><span>Test patterns</span><span>Ambient</span></div>
+  <div class="card pcard"><div class="th"><img src="thumb-6b1f0c2e-0001-4a00-9000-000000000001.png"><span class="dur">0:12</span><span class="prog" style="width:62%"></span></div><div class="meta"><span class="av">AA</span><div><b>Mandelbrot zoom</b><span>Alex · 4 views · 1 Oct</span></div></div></div>
+  <div class="card pcard"><div class="th"><img src="thumb-6b1f0c2e-0002-4a00-9000-000000000002.png"><span class="dur">0:12</span></div><div class="meta"><span class="av" style="background:#34d399">SV</span><div><b>Game of Life</b><span>Sam · 3 views · 2 Oct</span></div></div></div>
+  <div class="card pcard"><div class="th"><img src="thumb-6b1f0c2e-0003-4a00-9000-000000000003.png"><span class="dur">0:12</span></div><div class="meta"><span class="av">AA</span><div><b>Colour test card</b><span>Alex · 7 views · 3 Oct</span></div></div></div>
+ </div>
+ <div class="tabs"><div class="on"><b>🏠</b>Home</div><div><b>🕘</b>Continue</div><div class="plus"><b>＋</b>Upload</div><div><b>📁</b>Mine</div></div>
+</div><span class="label">3 · Phone</span></section>
+<script>const go=()=>{const id=(location.hash||'#l1').slice(1);document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id))};addEventListener('hashchange',go);go();</script>
+</body></html>

@@ -7,7 +7,17 @@ import UserManagement from './components/UserManagement';
 import SettingsPage from './components/SettingsPage';
 import Trash from './components/Trash';
 import MyVideos from './components/MyVideos';
+import History from './components/History';
+import { inProgress, minutesLeft, viewsLabel } from './lib/watch';
 import { AuthProvider, useAuth } from './context/AuthContext';
+
+const svg = (children) => <svg viewBox="0 0 24 24" aria-hidden="true">{children}</svg>;
+const ICONS = {
+  home: svg(<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z" />),
+  search: svg(<><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></>),
+  history: svg(<><path d="M4 12a8 8 0 1 0 2.5-5.8" /><path d="M4 4v4h4M12 8v4l3 2" /></>),
+  upload: svg(<path d="M12 5v14M5 12h14" />),
+};
 
 function AppContent() {
   const [view, setView] = useState('home'); // home, upload, watch, users, trash, myvideos
@@ -17,6 +27,9 @@ function AppContent() {
   const [tags, setTags] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState('');
   const [selectedTag, setSelectedTag] = useState('');
+  const [history, setHistory] = useState([]);
+  const [q, setQ] = useState('');
+  const [menu, setMenu] = useState(false);
 
   const { user, logout, login, loading, readOnly } = useAuth();
 
@@ -28,6 +41,25 @@ function AppContent() {
     } catch (err) {
       console.error('Failed to fetch videos', err);
     }
+  };
+
+  const fetchHistory = async () => {
+    try {
+      const res = await fetch('/api/history', { credentials: 'include' });
+      if (res.ok) setHistory(await res.json());
+    } catch (err) {
+      console.error('Failed to fetch history', err);
+    }
+  };
+
+  const removeHistory = async (videoId) => {
+    setHistory(h => h.filter(i => i.videoId !== videoId));
+    try { await fetch(`/api/history/${videoId}`, { method: 'DELETE', credentials: 'include' }); } catch { /* shown again on next load */ }
+  };
+
+  const clearHistory = async () => {
+    setHistory([]);
+    try { await fetch('/api/history', { method: 'DELETE', credentials: 'include' }); } catch { /* shown again on next load */ }
   };
 
   const fetchMetadata = async () => {
@@ -46,13 +78,15 @@ function AppContent() {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch videos when someone signs in
       fetchVideos();
       fetchMetadata();
+      fetchHistory();
     }
   }, [user]);
 
   useEffect(() => {
-    if (view === 'home' && user) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- refresh the gallery when returning home
+    if ((view === 'home' || view === 'history') && user) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- refresh the gallery and history when returning
       fetchVideos();
+      fetchHistory();
     }
   }, [view, user]);
 
@@ -96,7 +130,7 @@ function AppContent() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-dark-900 flex items-center justify-center text-white">
+      <div className="mt min-h-screen bg-dark-900 flex items-center justify-center text-white">
         <div className="text-center animate-pulse">
           <h2 className="text-2xl font-bold mb-4">Authenticating...</h2>
           <p className="text-gray-400">Verifying your access via Cloudflare Zero Trust</p>
@@ -109,7 +143,7 @@ function AppContent() {
     const isLocalhost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
 
     return (
-      <div className="min-h-screen bg-dark-900 flex items-center justify-center text-white">
+      <div className="mt min-h-screen bg-dark-900 flex items-center justify-center text-white">
         <div className="text-center max-w-2xl mx-4">
           {/* Logo/Icon */}
           <div className="text-6xl mb-6">🎬</div>
@@ -209,220 +243,169 @@ function AppContent() {
     );
   }
 
+  const initial = (user.displayName || user.name || user.username || '?').trim().charAt(0).toUpperCase();
+  const progressOf = (id) => history.find(h => h.videoId === id);
+  const resumeItems = history.filter(inProgress);
+  const hero = resumeItems[0];
+  const more = resumeItems.slice(1, 9);
+  const needle = q.trim().toLowerCase();
+  const found = videos.filter(v => !needle || `${v.title} ${v.category} ${(v.tags || []).join(' ')}`.toLowerCase().includes(needle));
+  const go = (v) => { setMenu(false); setView(v); window.scrollTo(0, 0); };
+  const openFromHistory = (video) => handleVideoClick(video);
+  const tabs = [['home', 'Home'], ['search', 'Search'], ['history', 'History'], ...(readOnly ? [] : [['upload', 'Upload']])];
+  const navOn = (k) => view === k || (k === 'home' && view === 'watch');
+  const navBtn = (k, label) => (
+    <button key={k} type="button" className={`mt-nav ${navOn(k) ? 'on' : ''}`} onClick={() => go(k)} aria-current={navOn(k) ? 'page' : undefined}>
+      <b>{ICONS[k]}</b>{label}
+    </button>
+  );
+
   return (
-    <div className="min-h-screen bg-dark-900 font-sans text-gray-100 selection:bg-primary-500 selection:text-white">
-      {/* Header */}
-      <header className="bg-dark-900/80 backdrop-blur-md border-b border-dark-700 sticky top-0 z-10 shadow-lg">
-        <div className="max-w-7xl mx-auto px-6 py-4">
-          <div className="flex items-center justify-between">
-            <h1 className="text-3xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-primary-500 to-primary-300 cursor-pointer"
-              onClick={() => setView('home')}
-            >
-              MyTube
-            </h1>
+    <div className="mt min-h-screen">
+      <nav className="mt-rail" aria-label="Main">
+        <button type="button" className="mt-logo" onClick={() => go('home')} aria-label="MyTube home">M</button>
+        {tabs.map(([k, l]) => navBtn(k, l))}
+      </nav>
 
-            <nav className="flex items-center gap-4">
-              <button
-                onClick={() => setView('home')}
-                className={`px-4 py-2 rounded-lg font-medium transition-all ${view === 'home' ? 'bg-primary-600 text-white shadow-lg shadow-primary-500/25' : 'text-gray-400 hover:text-white hover:bg-dark-800'}`}
-              >
-                Gallery
-              </button>
-              {!readOnly && (<>
-              <button
-                onClick={() => setView('myvideos')}
-                className={`px-4 py-2 rounded-lg font-medium transition-all ${view === 'myvideos' ? 'bg-primary-600 text-white shadow-lg shadow-primary-500/25' : 'text-gray-400 hover:text-white hover:bg-dark-800'}`}
-              >
-                My Videos
-              </button>
-              <button
-                onClick={handleUploadClick}
-                className={`px-4 py-2 rounded-lg font-medium transition-all ${view === 'upload' ? 'bg-primary-600 text-white shadow-lg shadow-primary-500/25' : 'text-gray-400 hover:text-white hover:bg-dark-800'}`}
-              >
-                Upload
-              </button>
+      <main className="mt-main">
+        <div className="mt-top" style={{ position: 'relative' }}>
+          <input
+            className="mt-search"
+            type="search"
+            placeholder="Search your videos"
+            aria-label="Search your videos"
+            value={q}
+            onChange={(e) => { setQ(e.target.value); if (view !== 'search') setView('search'); }}
+          />
+          {!readOnly && <button type="button" className="mt-b1" onClick={() => go('upload')} style={{ height: 44 }}>+ Upload</button>}
+          <button type="button" className="mt-av" onClick={() => setMenu(m => !m)} aria-label="Account menu" aria-expanded={menu}>{initial}</button>
+          {menu && (
+            <div className="mt-menu" role="menu">
+              <div style={{ padding: '6px 12px 8px', fontSize: 13, color: 'var(--mut)' }}>{user.displayName || user.name || user.username}{user.email ? <><br />{user.email}</> : null}</div>
+              {!readOnly && <button type="button" role="menuitem" onClick={() => go('myvideos')}>My videos</button>}
+              {user?.role === 'admin' && !readOnly && (<>
+                <button type="button" role="menuitem" onClick={() => go('users')}>Users</button>
+                <button type="button" role="menuitem" onClick={() => go('settings')}>Settings</button>
+                <button type="button" role="menuitem" onClick={() => go('trash')}>Trash</button>
               </>)}
-              {user?.role === 'admin' && !readOnly && (
-                <>
-                  <button
-                    onClick={() => setView('users')}
-                    className={`px-4 py-2 rounded-lg font-medium transition-all ${view === 'users' ? 'bg-primary-600 text-white shadow-lg shadow-primary-500/25' : 'text-gray-400 hover:text-white hover:bg-dark-800'}`}
-                  >
-                    Users
-                  </button>
-                  <button
-                    onClick={() => setView('settings')}
-                    className={`px-4 py-2 rounded-lg font-medium transition-all ${view === 'settings' ? 'bg-primary-600 text-white shadow-lg shadow-primary-500/25' : 'text-gray-400 hover:text-white hover:bg-dark-800'}`}
-                  >
-                    Settings
-                  </button>
-                  <button
-                    onClick={() => setView('trash')}
-                    className={`px-4 py-2 rounded-lg font-medium transition-all ${view === 'trash' ? 'bg-red-600/20 text-red-500 border border-red-600/50' : 'text-gray-400 hover:text-red-400 hover:bg-dark-800'}`}
-                  >
-                    Trash 🗑️
-                  </button>
-                </>
-              )}
-              <div className="flex items-center gap-3 ml-4 pl-4 border-l border-dark-700">
-                <div className="flex flex-col items-end">
-                  <span className="text-gray-200 text-sm font-medium">{user.displayName || user.name || user.username}</span>
-                  <span className="text-gray-500 text-xs">{user.email}</span>
-                </div>
-                <button
-                  onClick={logout}
-                  className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg font-medium transition-colors"
-                >
-                  Logout
-                </button>
-              </div>
-            </nav>
-          </div>
+              <button type="button" role="menuitem" onClick={logout}>Sign out</button>
+            </div>
+          )}
         </div>
-      </header>
 
-      {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-6 pt-28 pb-12">
-
-        {/* Public read-only demo banner */}
         {readOnly && (
-          <div className="mb-6 px-4 py-3 rounded-xl border border-primary-500/40 bg-primary-600/10 text-sm text-gray-200" role="status">
-            👀 <b>Public demo</b>: you can browse and watch. Uploading, editing and admin pages are switched off here.
+          <div className="mb-6 px-4 py-3 rounded-xl border border-primary-500/40 bg-primary-600/10 text-sm" role="status">
+            <b>Public demo</b>: you can browse and watch. Uploading, editing and admin pages are switched off here.
           </div>
         )}
 
-        {/* Upload View */}
-        {view === 'upload' && !readOnly && (
-          <div className="animate-fade-in">
-            <UploadForm onUploadSuccess={handleUploadSuccess} />
-          </div>
-        )}
+        {view === 'upload' && !readOnly && <UploadForm onUploadSuccess={handleUploadSuccess} />}
+        {view === 'myvideos' && !readOnly && <MyVideos />}
 
-        {/* My Videos View */}
-        {view === 'myvideos' && !readOnly && (
-          <div className="animate-fade-in">
-            <MyVideos />
-          </div>
-        )}
-
-        {/* Watch View */}
         {view === 'watch' && currentVideo && (
-          <div className="space-y-8 animate-fade-in">
-            <button
-              onClick={() => setView('home')}
-              className="group flex items-center text-gray-400 hover:text-primary-500 transition-colors"
-            >
-              <span className="mr-2 group-hover:-translate-x-1 transition-transform">&larr;</span>
-              Back to Gallery
-            </button>
-
-            <VideoPlayer src={`${currentVideo.path}`} />
-
+          <div className="space-y-8">
+            <button type="button" onClick={() => setView('home')} className="text-gray-400 hover:text-primary-500">&larr; Back</button>
+            <VideoPlayer key={currentVideo.id} src={`${currentVideo.path}`} videoId={currentVideo.id} startAt={(() => { const p = progressOf(currentVideo.id); return p && !p.completed ? p.seconds : 0; })()} />
             <VideoDetails
               video={currentVideo}
               onTagsUpdate={(updatedVideo) => {
                 setCurrentVideo(updatedVideo);
-                // Update in videos list too
                 setVideos(videos.map(v => v.id === updatedVideo.id ? updatedVideo : v));
-                fetchMetadata(); // Refresh global tags
+                fetchMetadata();
               }}
               onVideoDeleted={(videoId) => {
-                // Remove from videos list and navigate home
                 setVideos(videos.filter(v => v.id !== videoId));
                 setView('home');
-                fetchMetadata(); // Refresh metadata
+                fetchMetadata();
               }}
             />
           </div>
         )}
 
-        {/* Gallery View */}
+        {view === 'history' && (
+          <History items={history} onOpen={openFromHistory} onRemove={removeHistory} onClear={clearHistory} />
+        )}
+
+        {view === 'search' && (
+          <div>
+            <h2 className="mt-h2">{needle ? `Results for “${q.trim()}”` : 'All videos'}</h2>
+            {found.length === 0 ? <p className="text-gray-400">No videos match.</p> : (
+              <div className="mt-row">{found.map(v => <VideoCard key={v.id} video={v} onClick={handleVideoClick} onDelete={handleVideoDelete} progress={progressOf(v.id)} />)}</div>
+            )}
+          </div>
+        )}
+
         {view === 'home' && (
-          <div className="space-y-8 animate-fade-in">
-            {/* Filters */}
-            <div className="flex flex-wrap gap-4 bg-dark-800 p-6 rounded-2xl border border-dark-700 shadow-lg items-center">
-              <span className="text-gray-400 font-medium mr-2">Filter by:</span>
-              <select
-                value={selectedCategory}
-                onChange={(e) => setSelectedCategory(e.target.value)}
-                className="p-2.5 bg-dark-900 border border-dark-600 rounded-lg text-white focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none min-w-[150px]"
-              >
-                <option value="">All Categories</option>
-                {categories.map(cat => (
-                  <option key={cat} value={cat}>{cat}</option>
-                ))}
-              </select>
+          <div>
+            {hero && (
+              <>
+                <h2 className="mt-h2">Pick up where you left off</h2>
+                <div className="mt-hero">
+                  <button type="button" className="mt-card mt-im" style={{ cursor: 'pointer' }} onClick={() => handleVideoClick(hero.video)} aria-label={`Resume ${hero.video.title}`}>
+                    {hero.video.thumbnail && <img src={hero.video.thumbnail} alt="" />}
+                    <div className="mt-bar" style={{ height: 8 }}><i style={{ width: `${Math.round((hero.seconds / hero.duration) * 100)}%` }} /></div>
+                  </button>
+                  <div className="mt-hero-tx">
+                    <span className="mt-pill">{Math.round((hero.seconds / hero.duration) * 100)}% watched</span>
+                    <h1>{hero.video.title}</h1>
+                    <span className="mt-meta" style={{ marginTop: 0, fontSize: 14.5 }}>
+                      {hero.video.category}{viewsLabel(hero.video.viewCount) ? ` · ${viewsLabel(hero.video.viewCount)}` : ''} · {minutesLeft(hero.seconds, hero.duration)}
+                    </span>
+                    <div className="flex gap-3 flex-wrap" style={{ marginTop: 6 }}>
+                      <button type="button" className="mt-b1" onClick={() => handleVideoClick(hero.video)}>▶ Resume</button>
+                      <button type="button" className="mt-b2" onClick={() => { removeHistory(hero.videoId); }}>Remove from list</button>
+                    </div>
+                  </div>
+                </div>
+              </>
+            )}
+            {more.length > 0 && (
+              <section style={{ marginBottom: 34 }}>
+                <h2 className="mt-h2">Continue watching</h2>
+                <div className="mt-row">
+                  {more.map(i => <VideoCard key={i.videoId} video={i.video} onClick={handleVideoClick} progress={i} />)}
+                </div>
+              </section>
+            )}
 
-              <select
-                value={selectedTag}
-                onChange={(e) => setSelectedTag(e.target.value)}
-                className="p-2.5 bg-dark-900 border border-dark-600 rounded-lg text-white focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none min-w-[150px]"
-              >
-                <option value="">All Tags</option>
-                {tags.map(tag => (
-                  <option key={tag} value={tag}>{tag}</option>
-                ))}
+            <h2 className="mt-h2">{hero ? 'All videos' : 'Videos'}</h2>
+            <div className="flex flex-wrap gap-3 items-center" style={{ marginBottom: 20 }}>
+              <select aria-label="Category" value={selectedCategory} onChange={(e) => setSelectedCategory(e.target.value)} className="p-2.5 bg-dark-800 border border-dark-700 rounded-lg" style={{ minWidth: 150 }}>
+                <option value="">All categories</option>
+                {categories.map(cat => <option key={cat} value={cat}>{cat}</option>)}
               </select>
-
+              <select aria-label="Tag" value={selectedTag} onChange={(e) => setSelectedTag(e.target.value)} className="p-2.5 bg-dark-800 border border-dark-700 rounded-lg" style={{ minWidth: 150 }}>
+                <option value="">All tags</option>
+                {tags.map(tag => <option key={tag} value={tag}>{tag}</option>)}
+              </select>
               {(selectedCategory || selectedTag) && (
-                <button
-                  onClick={() => { setSelectedCategory(''); setSelectedTag(''); }}
-                  className="ml-auto text-red-400 hover:text-red-300 text-sm font-medium px-4 py-2 hover:bg-red-500/10 rounded-lg transition-colors"
-                >
-                  Clear Filters
-                </button>
+                <button type="button" onClick={() => { setSelectedCategory(''); setSelectedTag(''); }} className="mt-b2">Clear filters</button>
               )}
             </div>
-
-            {/* Video Grid */}
             {filteredVideos.length === 0 ? (
               <div className="text-center py-24">
-                <div className="text-6xl mb-4">📹</div>
-                <h3 className="text-2xl font-bold text-white mb-2">No videos found</h3>
+                <h3 className="text-2xl font-semibold mb-2">No videos found</h3>
                 <p className="text-gray-400 mb-8">{readOnly ? 'Try clearing your filters.' : 'Upload a video to get started or try clearing your filters.'}</p>
-                {!readOnly && <button
-                  onClick={handleUploadClick}
-                  className="px-6 py-3 bg-primary-600 text-white rounded-xl font-bold hover:bg-primary-700 transition-colors shadow-lg shadow-primary-500/25"
-                >
-                  Upload Video
-                </button>}
+                {!readOnly && <button type="button" onClick={handleUploadClick} className="mt-b1">Upload video</button>}
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-8">
+              <div className="mt-row">
                 {filteredVideos.map(video => (
-                  <VideoCard
-                    key={video.id}
-                    video={video}
-                    onClick={handleVideoClick}
-                    onDelete={handleVideoDelete}
-                  />
+                  <VideoCard key={video.id} video={video} onClick={handleVideoClick} onDelete={handleVideoDelete} progress={(() => { const p = progressOf(video.id); return p && inProgress(p) ? p : undefined; })()} />
                 ))}
               </div>
             )}
           </div>
         )}
 
-        {/* Users View */}
-        {view === 'users' && !readOnly && (
-          <div className="animate-fade-in">
-            <UserManagement />
-          </div>
-        )}
-
-        {/* Settings View */}
-        {view === 'settings' && user.role === 'admin' && !readOnly && (
-          <div className="animate-fade-in">
-            <SettingsPage />
-          </div>
-        )}
-
-        {/* Trash View */}
-        {view === 'trash' && !readOnly && (
-          <div className="animate-fade-in">
-            <Trash />
-          </div>
-        )}
+        {view === 'users' && !readOnly && <UserManagement />}
+        {view === 'settings' && user.role === 'admin' && !readOnly && <SettingsPage />}
+        {view === 'trash' && !readOnly && <Trash />}
       </main>
+
+      <nav className="mt-tabs" aria-label="Main">
+        {tabs.map(([k, l]) => navBtn(k, l))}
+      </nav>
     </div>
   );
 }
