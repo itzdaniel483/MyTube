@@ -85,3 +85,36 @@ body {
   .mt-hi .mt-im { width: 128px; }
 }
 @media (prefers-reduced-motion: reduce) { .mt * { transition: none !important; animation: none !important; } }
+
+/* ---- Sign-in screens and Sign-in settings (mock approved by Daniel #mytube 9887) ---- */
+.au-page { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+.au-card { width: min(420px, 100%); background: #fff; border: 1px solid var(--line); border-radius: 22px; padding: 36px; }
+.au-logo { width: 44px; height: 44px; border-radius: 13px; background: var(--acc); color: #fff; display: grid; place-items: center; font-weight: 600; font-size: 20px; margin-bottom: 18px; }
+.au-card h1 { margin: 0 0 4px; font-size: 24px; font-weight: 650; letter-spacing: -.01em; }
+.au-sub { color: var(--mut); margin: 0 0 22px; }
+.au-f { display: block; margin: 14px 0 0; } .au-f > span { display: block; font-weight: 600; font-size: 13px; margin-bottom: 6px; }
+.au-f input, .au-inv input, .au-inv select { width: 100%; height: 46px; border: 1.5px solid var(--line); border-radius: 12px; padding: 0 14px; font: inherit; background: #fff; color: var(--ink); }
+.au-pri { display: grid; place-items: center; width: 100%; margin-top: 20px; height: 48px; border-radius: 24px; background: var(--acc); color: #fff; font-weight: 600; border: 0; cursor: pointer; text-decoration: none; }
+.au-pri:disabled { opacity: .6; cursor: wait; } .au-inline { width: auto; padding: 0 26px; margin-top: 0; }
+.au-or { display: flex; align-items: center; gap: 12px; color: var(--mut); font-size: 13px; margin: 20px 0 4px; } .au-or::before, .au-or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.au-sso { height: 48px; border: 1.5px solid var(--line); border-radius: 24px; display: flex; align-items: center; justify-content: center; gap: 10px; font-weight: 600; margin-bottom: 10px; background: #fff; color: var(--ink); text-decoration: none; }
+.au-sso:hover { border-color: var(--acc); }
+.au-g { width: 20px; height: 20px; border-radius: 50%; background: conic-gradient(#ea4335 0 25%, #fbbc05 0 50%, #34a853 0 75%, #4285f4 0); }
+.au-k { width: 20px; height: 20px; border-radius: 6px; background: #26231f; color: #fff; font-size: 12px; display: grid; place-items: center; }
+.au-foot { margin: 18px 0 0; color: var(--mut); font-size: 13px; text-align: center; }
+.au-err { color: #b3261e; font-weight: 600; margin: 12px 0 0; } .au-ok { color: #2f6b2a; font-weight: 600; margin: 0 0 12px; }
+.au-wrap { max-width: 920px; margin: 0 auto; padding: 8px 0 40px; } .au-title { font-size: 26px; font-weight: 650; margin: 0 0 18px; }
+.au-set { display: grid; gap: 16px; }
+.au-box { background: #fff; border: 1.5px solid var(--line); border-radius: 18px; padding: 22px 24px; }
+.au-hd { display: flex; align-items: center; gap: 14px; } .au-hd > div:first-child { flex: 1; } .au-hd h3 { margin: 0; font-size: 17px; font-weight: 650; } .au-hd p { margin: 2px 0 0; color: var(--mut); font-size: 13.5px; }
+.au-pill { font-size: 12px; font-weight: 600; border-radius: 20px; padding: 2px 10px; background: var(--soft); color: var(--acc); } .au-pill.ok { background: #e6f1e3; color: #2f6b2a; }
+.au-tg { width: 48px; height: 28px; border-radius: 14px; background: var(--acc); position: relative; border: 0; cursor: pointer; flex: none; }
+.au-tg::after { content: ""; position: absolute; right: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; }
+.au-tg.off { background: #cfc6b8; } .au-tg.off::after { right: auto; left: 3px; }
+.au-two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 22px; margin-top: 4px; } @media (max-width: 700px) { .au-two { grid-template-columns: 1fr; } }
+.au-hint { color: var(--mut); font-size: 13px; margin: 12px 0 0; overflow-wrap: anywhere; }
+.au-url { font: 13px ui-monospace, monospace; background: #f5f1ea; border: 0; border-radius: 8px; padding: 4px 10px; cursor: pointer; color: var(--ink); text-align: left; overflow-wrap: anywhere; }
+.au-save { display: flex; justify-content: flex-end; }
+.au-inv { display: grid; grid-template-columns: 1fr 130px auto; gap: 10px; margin: 14px 0 0; } @media (max-width: 700px) { .au-inv { grid-template-columns: 1fr; } }
+.au-list { list-style: none; margin: 14px 0 0; padding: 0; } .au-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 12px 0; border-top: 1px solid var(--line); } .au-list b { flex: 1; font-weight: 550; overflow-wrap: anywhere; }
+.au-link { background: none; border: 0; color: var(--acc); font-weight: 600; cursor: pointer; font-size: 13px; }

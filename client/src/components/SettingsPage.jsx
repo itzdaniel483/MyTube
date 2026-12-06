@@ -4,8 +4,6 @@ import { useAuth } from '../context/AuthContext';
 const SettingsPage = () => {
     const { user } = useAuth();
     const [settings, setSettings] = useState({
-        enableDevMock: true,
-        logoutUrl: '',
         appTitle: 'MyTube',
         maxUploadSizeMB: 500,
         defaultCategory: 'Uncategorized'
@@ -377,54 +375,6 @@ const SettingsPage = () => {
                             </div>
                         </div>
 
-                        {/* Authentication Settings */}
-                        <div className="border-b border-dark-700 pb-6">
-                            <h3 className="text-xl font-semibold text-white mb-4">Authentication</h3>
-
-                            <div className="space-y-4">
-                                <div>
-                                    <label className="block text-gray-400 mb-2">Cloudflare Logout URL</label>
-                                    <input
-                                        type="text"
-                                        value={settings.logoutUrl}
-                                        onChange={(e) => setSettings({ ...settings, logoutUrl: e.target.value })}
-                                        className="w-full bg-dark-900 border border-dark-700 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-primary-500 transition-colors"
-                                        placeholder="https://<your-team>.cloudflareaccess.com/cdn-cgi/access/logout"
-                                    />
-                                    <p className="text-xs text-gray-500 mt-2">
-                                        The URL to redirect users to when they log out.
-                                    </p>
-                                </div>
-
-                                <div className="flex items-center justify-between bg-dark-900 p-4 rounded-xl border border-dark-700">
-                                    <div>
-                                        <h4 className="text-white font-medium">Require SSO Authentication</h4>
-                                        <p className="text-sm text-gray-400 mt-1">
-                                            When enabled, forces Cloudflare SSO. When disabled, allows local dev user (dev@example.com).
-                                        </p>
-                                    </div>
-                                    <label className="relative inline-flex items-center cursor-pointer">
-                                        <input
-                                            type="checkbox"
-                                            checked={!settings.enableDevMock}
-                                            onChange={(e) => setSettings({ ...settings, enableDevMock: !e.target.checked })}
-                                            className="sr-only peer"
-                                        />
-                                        <div className="w-11 h-6 bg-gray-700 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary-800 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-600"></div>
-                                    </label>
-                                </div>
-
-                                {settings.enableDevMock && (
-                                    <div className="mt-4 p-4 bg-yellow-900/20 border border-yellow-900/50 rounded-xl text-yellow-200 text-sm flex items-start">
-                                        <span className="mr-2">⚠️</span>
-                                        <p>
-                                            <strong>Dev Mode Active:</strong> SSO is disabled. Local dev user (dev@example.com) can access the app without Cloudflare authentication.
-                                        </p>
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-
                         {/* Status Message */}
                         {message && (
                             <div className={`p-4 rounded-xl ${message.type === 'success' ? 'bg-green-900/20 text-green-200' : 'bg-red-900/20 text-red-200'}`}>
@@ -437,8 +387,6 @@ const SettingsPage = () => {
                             <button
                                 type="button"
                                 onClick={() => setSettings({
-                                    enableDevMock: true,
-                                    logoutUrl: '',
                                     appTitle: 'MyTube',
                                     maxUploadSizeMB: 500,
                                     defaultCategory: 'Uncategorized'

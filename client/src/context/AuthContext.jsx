@@ -11,79 +11,36 @@ export const AuthProvider = ({ children }) => {
   // Public read-only demo (server DEMO_READONLY=1): hide every upload/edit/admin control (codex review 6243).
   const [readOnly, setReadOnly] = useState(false);
 
+  const [config, setConfig] = useState(null);
+
   const checkAuth = async () => {
-    // Check if explicitly logged out (persistent)
-    if (localStorage.getItem('app_logged_out') === 'true') {
-      setLoading(false);
-      return;
-    }
-
-    // Dev Mode: Check if explicitly logged out
-    if (localStorage.getItem('dev_logged_out') === 'true') {
-      setLoading(false);
-      return;
-    }
-
     try {
-      const res = await fetch('/api/auth/me', {
-        credentials: 'include' // Important for CORS if needed, though CF uses headers
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setUser(data);
-      } else {
-        setUser(null);
-      }
+      const res = await fetch('/api/auth/me', { credentials: 'include' });
+      setUser(res.ok ? await res.json() : null);
     } catch (err) {
       console.error('Auth check failed', err);
       setUser(null);
-    } finally {
-      setLoading(false);
     }
   };
+  const loadConfig = async () => {
+    try { const c = await (await fetch('/api/auth/config')).json(); setConfig(c); setReadOnly(!!c.readOnly); return c; } catch { return null; }
+  };
+  const refresh = async () => { await Promise.all([checkAuth(), loadConfig()]); };
 
   useEffect(() => {
-    checkAuth();
-    fetch('/api/auth/config').then((r) => r.json()).then((c) => setReadOnly(!!c.readOnly)).catch(() => {});
+    // one-off load of who is signed in and which sign-in methods exist
+    refresh().finally(() => setLoading(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const login = async () => {
-    localStorage.removeItem('app_logged_out');
-    localStorage.removeItem('dev_logged_out');
-    // Demo copy (AUTH_MODE=demo): sign in by picking a demo person.
-    try {
-      const cfg = await (await fetch('/api/auth/config')).json();
-      if (cfg.signIn) { window.location.href = cfg.signIn; return; }
-    } catch { /* fall back to Cloudflare */ }
-    setLoading(true);
-    checkAuth();
-  };
-
   const logout = async () => {
-    try {
-      const res = await fetch('/api/auth/logout', {
-        method: 'POST',
-        credentials: 'include'
-      });
-      const data = await res.json();
-
-      // Store CF logout URL for later use (to force re-login)
-      if (data.logoutUrl) {
-        localStorage.setItem('cf_logout_url', data.logoutUrl);
-      }
-
-      // Soft logout: Update URL and state without reload
-      const newUrl = `${window.location.pathname}?status=logged_out`;
-      window.history.pushState({}, '', newUrl);
-      localStorage.setItem('app_logged_out', 'true');
-      setUser(null);
-    } catch (err) {
-      console.error('Logout failed', err);
-    }
+    try { await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' }); } catch (err) { console.error('Logout failed', err); }
+    setUser(null);
+    await loadConfig();
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, readOnly }}>
+    <AuthContext.Provider value={{ user, loading, config, refresh, logout, readOnly }}>
       {!loading && children}
     </AuthContext.Provider>
   );

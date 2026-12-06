@@ -16,7 +16,7 @@ flowchart LR
   B[Browser] -->|LAN :3260| S[node server/index.js]
   S --> A{AUTH_MODE}
   A -->|demo| D[/demo/signin: pick a demo person → signed cookie/]
-  A -->|cloudflare| C[Cf-Access-Jwt-Assertion verified against CF_TEAM_DOMAIN certs + CF_AUD]
+  A -->|local| L[password / Google / other OIDC, invited emails only → signed session cookie]
   S --> DB[(mytube-data/db.json)]
   S --> U[(mytube-data/uploads)]
 ```
@@ -27,5 +27,5 @@ flowchart LR
 - Uploads: size limit (MAX_FILE_SIZE), video files only, generated file names, bad tags can't crash the server, database re-read after thumbnailing (no lost updates), atomic database writes.
 - Listens on HOST (default 127.0.0.1), proxy headers only trusted with TRUST_PROXY=1, basic security headers, short error messages.
 
-## Going behind Cloudflare later
-Set `AUTH_MODE=cloudflare CF_TEAM_DOMAIN=bytemypc.cloudflareaccess.com CF_AUD=<app audience tag> TRUST_PROXY=1` and optionally `ADMIN_EMAILS=`.
+## Sign-in (6 Dec 2026)
+Cloudflare Access sign-in was removed (Daniel #mytube 9881). `AUTH_MODE=local` (default) = email + password, Google, one other OIDC provider; invited emails only; admin switches methods in Settings → Sign-in. Secrets encrypted (AES-GCM, key from the session secret). Redirect address comes from the saved public address, not the Host header. `AUTH_MODE=demo` stays for this demo copy. Tests: `server/test/auth.test.js`. Mock-ups: `previews/signin/`.

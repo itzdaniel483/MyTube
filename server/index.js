@@ -46,7 +46,7 @@ app.use((req, res, next) => { // basic security headers
     next();
 });
 
-// Sign-in (auth.js): Cloudflare Access tokens are verified; demo mode uses a signed cookie. Nothing else is trusted.
+// Sign-in (auth.js): email + password, Google and one other OpenID Connect provider, invited emails only. Demo mode uses a signed cookie.
 const auth = require('./auth');
 const sessionSecret = (() => {
     if (process.env.SESSION_SECRET) return process.env.SESSION_SECRET;
@@ -54,35 +54,14 @@ const sessionSecret = (() => {
     if (!fs.existsSync(f)) fs.writeFileSync(f, require('crypto').randomBytes(32).toString('hex'), { mode: 0o600 });
     return fs.readFileSync(f, 'utf8').trim();
 })();
-auth.demoRoutes(app, sessionSecret);
 // Public demo (claude, 20 Nov 2026): DEMO_READONLY=1 refuses every change (upload, edit, delete, categories...) so a
 // demo on the internet can be browsed and watched but never used to host anything. Sign-in (/demo/signin) still works.
 const DEMO_READONLY = process.env.DEMO_READONLY === '1';
 // Sign-out only clears cookies, so it stays allowed (codex review 6243).
 if (DEMO_READONLY) app.use('/api', (req, res, next) => (['GET', 'HEAD', 'OPTIONS'].includes(req.method) || (req.method === 'POST' && req.path === '/auth/logout') ? next() : res.status(403).json({ error: 'This is a read-only demo: uploads and changes are switched off.' })));
-app.get('/api/auth/config', (req, res) => res.json({ mode: auth.MODE, signIn: auth.MODE === 'demo' ? '/demo/signin' : null, readOnly: DEMO_READONLY }));
-const ADMIN_EMAILS = (process.env.ADMIN_EMAILS || '').toLowerCase().split(/[\s,]+/).filter(Boolean);
-
-const authenticateCF = async (req, res, next) => {
-    let who;
-    try { who = await auth.identify(req, sessionSecret); } catch { who = null; }
-    if (!who) return res.status(401).json({ error: 'Sign in required' });
-    const db = readDb();
-    let user = db.users.find(u => (u.email || '').toLowerCase() === who.email);
-    if (!user) {
-        // New person. Admins: ADMIN_EMAILS if set, the demo admin, or (when neither is set) the very first person.
-        const admin = who.demoRole ? who.demoRole === 'admin' : ADMIN_EMAILS.length ? ADMIN_EMAILS.includes(who.email) : db.users.length === 0;
-        // Read-only demo: never write. The person gets a stable id derived from their email instead of a stored record.
-        const id = DEMO_READONLY ? 'demo-' + require('crypto').createHash('sha256').update(who.email).digest('hex').slice(0, 16) : uuidv4();
-        user = { id, email: who.email, username: who.email.split('@')[0], name: who.name || '', role: admin ? 'admin' : 'user', createdAt: new Date().toISOString() };
-        if (!DEMO_READONLY) { db.users.push(user); writeDb(db); }
-    } else if (who.name && user.name !== who.name && !DEMO_READONLY) {
-        user.name = who.name;
-        writeDb(db);
-    }
-    req.user = user;
-    next();
-};
+const authModule = auth.createAuth({ readDb, writeDb, sessionSecret, demoReadonly: DEMO_READONLY });
+authModule.register(app);
+const authenticateCF = authModule.authenticate;
 
 // Check auth status (for frontend context)
 app.get('/api/auth/me', authenticateCF, (req, res) => {
@@ -93,23 +72,6 @@ app.get('/api/auth/me', authenticateCF, (req, res) => {
         displayName: req.user.displayName || '',
         role: req.user.role,
         id: req.user.id
-    });
-});
-
-// Logout endpoint - clears CF cookie and returns logout URL
-app.post('/api/auth/logout', (req, res) => {
-    const db = readDb();
-    const settings = db.settings || {};
-
-    res.clearCookie('CF_Authorization');
-    res.clearCookie(auth.DEMO_COOKIE);
-
-    // Return logout URL if available (for forcing re-auth)
-    const logoutUrl = settings.logoutUrl || null;
-
-    res.json({
-        message: 'Logged out',
-        logoutUrl
     });
 });
 
@@ -524,22 +486,15 @@ app.get('/api/tags', (req, res) => {
 // Get all users (admin only)
 app.get('/api/users', requireAdmin, (req, res) => {
     const db = readDb();
-    const settings = db.settings || {};
-
-    // Filter out test user if SSO is enabled (dev mock disabled)
-    let users = db.users;
-    if (!settings.enableDevMock) {
-        users = users.filter(u => u.username !== 'testuser');
-    }
-
-    const userList = users.map(u => ({
+    res.json(db.users.map(u => ({
         id: u.id,
         username: u.username,
         email: u.email,
         displayName: u.displayName || '',
-        role: u.role || 'user'
-    }));
-    res.json(userList);
+        role: u.role || 'user',
+        status: u.status === 'invited' ? 'invited' : 'active',
+        hasPassword: !!u.passwordHash
+    })));
 });
 
 // Update user role (admin only)
@@ -625,26 +580,16 @@ app.patch('/api/users/:id/profile', requireAuth, (req, res) => {
     });
 });
 
-// Get settings (admin only)
+// App settings shown on the Settings page (admin only). Sign-in settings live in auth.js (/api/auth/settings).
+const APP_SETTING_KEYS = { appTitle: (v) => String(v).trim().slice(0, 60), maxUploadSizeMB: (v) => Math.min(5000, Math.max(1, parseInt(v, 10) || 500)), defaultCategory: (v) => String(v).trim().slice(0, 80) };
 app.get('/api/settings', requireAdmin, (req, res) => {
     const db = readDb();
-    res.json(db.settings || {
-        enableDevMock: true,
-        logoutUrl: ''
-    });
+    res.json({ appTitle: 'MyTube', maxUploadSizeMB: 500, defaultCategory: 'Uncategorized', ...(db.settings || {}) });
 });
-
-// Update settings (admin only)
 app.patch('/api/settings', requireAdmin, (req, res) => {
-    const { enableDevMock, logoutUrl } = req.body;
     const db = readDb();
-
-    db.settings = {
-        ...db.settings,
-        enableDevMock: enableDevMock !== undefined ? enableDevMock : db.settings.enableDevMock,
-        logoutUrl: logoutUrl !== undefined ? logoutUrl : db.settings.logoutUrl
-    };
-
+    db.settings = { ...(db.settings || {}) };
+    for (const [k, clean] of Object.entries(APP_SETTING_KEYS)) if (req.body?.[k] !== undefined) db.settings[k] = clean(req.body[k]);
     writeDb(db);
     res.json(db.settings);
 });

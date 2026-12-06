@@ -2,7 +2,7 @@
 
 > **⚠️ AI-Generated Application**: This application was generated using AI assistance. While most features have been tested and work as intended, some edge cases or features may not function perfectly. Please report any issues you encounter.
 
-A secure, self-hosted video sharing application designed for private organizations and teams. Protected by Cloudflare Zero Trust authentication.
+A secure, self-hosted video sharing application designed for private organizations and teams. Invite-only sign-in.
 
 ## � Screenshots
 
@@ -31,7 +31,7 @@ A secure, self-hosted video sharing application designed for private organizatio
 - **Responsive Design**: Modern, dark-themed UI that works on desktop and mobile.
 
 ### 👤 User Management & Security
-- **SSO Integration**: Built-in support for Cloudflare Zero Trust (Access) for secure, password-less login.
+- **Sign-in**: email + password, Google and one other OpenID Connect provider (Microsoft 365, Authentik, Keycloak...). Invited emails only. Switched on and off by an admin in Settings → Sign-in.
 - **User Profiles**: Customizable display names.
 - **Admin Controls**:
   - Manage Users (View, Delete, Change Roles).
@@ -50,7 +50,7 @@ A secure, self-hosted video sharing application designed for private organizatio
 - **Backend**: Node.js, Express
 - **Database**: LowDB (JSON file-based database)
 - **Video Processing**: FFmpeg
-- **Authentication**: Cloudflare Access (JWT verification)
+- **Authentication**: sessions in a signed cookie; OpenID Connect (code flow + PKCE); bcrypt passwords
 
 ## 📦 Setup & Running
 
@@ -85,16 +85,9 @@ This will start both the backend server (port 3000) and frontend client (port 51
 **Access the App**: Open your browser and navigate to `http://localhost:5173`.
 
 ### ⚠️ Important Notes
-- **Default Setup**: The application runs in **Dev Mode** by default, allowing you to log in as a test user without Cloudflare SSO.
-- **Default Test Account**:
-  - **Username**: `testuser`
-  - **Password**: `password`
-  - **Role**: Admin
-- **Enabling SSO** (Optional): If you want to use Cloudflare Zero Trust authentication:
-  1.  Go to Settings (requires admin access).
-  2.  Toggle "Require SSO Authentication" to **ON**.
-  3.  Configure your Cloudflare logout URL.
-  4.  See [Cloudflare SSO Setup Guide](cloudflare-sso-setup.md) for detailed instructions.
+- **First start**: open the site and create the first admin on the setup page (only works while there are no users). Then invite people under Settings → Sign-in.
+- **Google / other SSO** (optional): Settings → Sign-in. Set the public address first, copy the redirect address it shows into Google Cloud (or your provider), paste the client ID and secret, switch it on. Secrets are stored encrypted and never shown again. Only invited emails can sign in.
+- **Demo copy**: `AUTH_MODE=demo` shows a picker of made-up people (never use with real data). Cloudflare Access sign-in was removed.
 - **Database**: All data is stored locally in `server/db.json`. Do not delete this file unless you want to reset the database.
 
 ## 📝 Configuration
