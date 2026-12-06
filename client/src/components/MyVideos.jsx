@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import VideoCard from './VideoCard';
 
-const MyVideos = () => {
+const MyVideos = ({ onUpload }) => {
     const [videos, setVideos] = useState([]);
     const [loading, setLoading] = useState(true);
     const { user } = useAuth();
@@ -60,12 +60,13 @@ const MyVideos = () => {
                     <p className="text-gray-400 mb-6">
                         You haven't uploaded any videos. Start by uploading your first video!
                     </p>
-                    <a
-                        href="#upload"
+                    <button
+                        type="button"
+                        onClick={onUpload}
                         className="inline-block px-6 py-3 bg-primary-600 hover:bg-primary-700 text-white rounded-xl font-bold transition-colors shadow-lg shadow-primary-500/25"
                     >
                         Upload Video
-                    </a>
+                    </button>
                 </div>
             ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">

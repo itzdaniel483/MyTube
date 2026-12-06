@@ -206,7 +206,7 @@ function AppContent() {
         )}
 
         {view === 'upload' && !readOnly && <UploadForm onUploadSuccess={handleUploadSuccess} />}
-        {view === 'myvideos' && !readOnly && <MyVideos />}
+        {view === 'myvideos' && !readOnly && <MyVideos onUpload={() => go('upload')} />}
 
         {view === 'watch' && currentVideo && (
           <div className="space-y-8">
