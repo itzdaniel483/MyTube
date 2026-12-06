@@ -4,7 +4,7 @@
 services:
   demo:
     build:
-      context: ..
+      context: .   # Coolify runs compose from the repo root
       dockerfile: demo/Dockerfile
     ports:
       - "3265:8080"
