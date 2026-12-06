@@ -74,7 +74,7 @@ const Trash = () => {
     }
 
     return (
-        <div className="max-w-7xl mx-auto">
+        <div>
             <div className="flex items-center justify-between mb-8">
                 <h2 className="text-3xl font-bold text-white bg-clip-text text-transparent bg-gradient-to-r from-red-500 to-orange-500">
                     Trash Bin 🗑️

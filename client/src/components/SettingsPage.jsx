@@ -204,8 +204,8 @@ const SettingsPage = () => {
     if (loading) return <div className="text-white text-center mt-10">Loading settings...</div>;
 
     return (
-        <div className="max-w-4xl mx-auto p-6 space-y-8">
-            <h1 className="text-3xl font-bold text-white mb-8">Settings</h1>
+        <div className="grid gap-8 items-start p-0 xl:grid-cols-2">
+            <h1 className="text-3xl font-bold text-white xl:col-span-2">Settings</h1>
 
             {/* User Profile Section - Available to all users */}
             <div className="bg-dark-800 rounded-2xl p-8 border border-dark-700 shadow-xl">

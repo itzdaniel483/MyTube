@@ -88,7 +88,7 @@ const UserManagement = () => {
     }
 
     return (
-        <div className="max-w-5xl mx-auto">
+        <div>
             <h2 className="text-3xl font-bold mb-8 text-white bg-clip-text text-transparent bg-gradient-to-r from-white to-gray-400">
                 User Management
             </h2>

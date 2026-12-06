@@ -81,7 +81,7 @@ export default function SignInSettings() {
       </section>
       <div className="au-save"><button type="button" className="au-pri au-inline" onClick={saveAll}>Save sign-in settings</button></div>
 
-      <section className="au-box">
+      <section className="au-box au-wide">
         <div className="au-hd"><div><h3>Invited people</h3><p>Only these emails can sign in, by any method.</p></div></div>
         <form className="au-inv" onSubmit={sendInvite}>
           <input type="email" required placeholder="name@example.com" value={invite.email} onChange={(e) => setInvite({ ...invite, email: e.target.value })} aria-label="Email to invite" />

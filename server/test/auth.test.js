@@ -116,7 +116,7 @@ test('Google-style sign-in: full code flow with PKCE against a fake provider; un
     });
     await new Promise((r) => idp.listen(0, '127.0.0.1', r)); t.after(() => idp.close());
     issuer = `http://127.0.0.1:${idp.address().port}`;
-    const s = await startServer(t);
+    const s = await startServer(t, { AUTH_ALLOW_PRIVATE_OIDC: '1' });   // the fake provider lives on 127.0.0.1
     await s.call('POST', '/api/auth/setup', { email: 'boss@example.test', password: PW });
     await s.call('POST', '/api/users/invite', { email: 'sam@example.test', role: 'user' });
     assert.equal((await s.call('PUT', '/api/auth/settings', { publicUrl: s.base, oidc: { enabled: true, name: 'Test SSO', issuer, clientId: 'cid', clientSecret: 'idp-secret' } })).status, 200);
@@ -144,4 +144,16 @@ test('Google-style sign-in: full code flow with PKCE against a fake provider; un
     const refused = await s.call('GET', `/auth/oidc/callback?code=abc&state=${state}`);
     assert.equal(refused.status, 400, 'an email that was not invited is refused');
     assert.equal((await s.call('GET', '/api/auth/me')).status, 401);
+});
+
+test('SSO provider address cannot point at private or internal networks (SSRF guard)', async (t) => {
+    const s = await startServer(t);   // AUTH_ALLOW_PRIVATE_OIDC is NOT set
+    await s.call('POST', '/api/auth/setup', { email: 'boss@example.test', password: PW });
+    for (const issuer of ['https://127.0.0.1:9', 'https://10.0.0.5', 'https://192.168.55.236', 'https://169.254.169.254', 'https://[::1]', 'https://localhost', 'https://[::ffff:10.0.0.1]', 'http://example.test']) {
+        await s.call('PUT', '/api/auth/settings', { publicUrl: 'https://tube.example.test', oidc: { enabled: true, name: 'X', issuer, clientId: 'c', clientSecret: 's' } });
+        const start = await s.call('GET', '/auth/oidc/start');
+        assert.equal(start.status, 400, `${issuer} must be refused`);
+        assert.match(await start.text(), /could not be reached|not switched on/);
+    }
+    assert.equal((await s.call('GET', '/api/auth/me')).status, 200);
 });

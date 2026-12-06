@@ -16,6 +16,10 @@
 //  - invite and reset links are random, single-use, stored only as a hash, and expire after 7 days
 //  - there is no way in without an invitation: first start shows a one-time setup page (works only while there are no users)
 const crypto = require('crypto');
+const dns = require('dns');
+const net = require('net');
+const http = require('http');
+const https = require('https');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const express = require('express');
@@ -76,10 +80,48 @@ const cleanBase = (u) => String(u || '').trim().replace(/\/+$/, '');
 
 /* ---------- OIDC discovery and token checks (cached) ---------- */
 const disco = new Map(), jwksCache = new Map();
-async function getJson(url, opts) {
-    const res = await fetch(url, { ...opts, redirect: 'error', signal: AbortSignal.timeout(8000) });
-    if (!res.ok) throw new Error(`${new URL(url).host} answered ${res.status}`);
-    return res.json();
+// Calls to the SSO provider go through guardedLookup: any address that is private, loopback, link-local or otherwise reserved is
+// refused at connect time (so a DNS answer that changes between the check and the connection cannot slip through), and
+// redirects are never followed. Set AUTH_ALLOW_PRIVATE_OIDC=1 only for tests or a provider on your own network.
+const blocked = new net.BlockList();
+for (const [a, n] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.0.2.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['198.51.100.0', 24], ['203.0.113.0', 24], ['224.0.0.0', 4], ['240.0.0.0', 4]]) blocked.addSubnet(a, n, 'ipv4');
+for (const [a, n] of [['::', 128], ['::1', 128], ['fc00::', 7], ['fe80::', 10], ['ff00::', 8], ['2001:db8::', 32], ['64:ff9b::', 96]]) blocked.addSubnet(a, n, 'ipv6');
+function isBlockedAddress(addr) {
+    if (net.isIPv4(addr)) return blocked.check(addr, 'ipv4');
+    if (net.isIPv6(addr)) {
+        const m = addr.toLowerCase().match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
+        if (m) return blocked.check(m[1], 'ipv4');
+        return blocked.check(addr, 'ipv6');
+    }
+    return true;
+}
+const allowPrivate = () => process.env.AUTH_ALLOW_PRIVATE_OIDC === '1';
+function guardedLookup(hostname, options, cb) {
+    dns.lookup(hostname, { ...options, all: true }, (err, addrs) => {
+        if (err) return cb(err);
+        const list = Array.isArray(addrs) ? addrs : [{ address: addrs, family: net.isIPv6(addrs) ? 6 : 4 }];
+        if (!allowPrivate() && list.some((a) => isBlockedAddress(a.address))) return cb(new Error('That address points at a private or reserved network'));
+        if (options?.all) return cb(null, list);
+        cb(null, list[0].address, list[0].family);
+    });
+}
+function getJson(url, opts = {}) {
+    return new Promise((resolve, reject) => {
+        const u = new URL(url);
+        if (!httpsOrLocal(url) && !allowPrivate()) return reject(new Error('The provider address must be https'));
+        if (!allowPrivate() && net.isIP(u.hostname.replace(/^\[|\]$/g, '')) && isBlockedAddress(u.hostname.replace(/^\[|\]$/g, ''))) return reject(new Error('That address points at a private or reserved network'));
+        const lib = u.protocol === 'https:' ? https : http;
+        const req = lib.request(u, { method: opts.method || 'GET', headers: opts.headers, lookup: guardedLookup, timeout: 8000 }, (res) => {
+            if (res.statusCode < 200 || res.statusCode >= 300) { res.resume(); return reject(new Error(`${u.host} answered ${res.statusCode}`)); }
+            const chunks = []; let size = 0;
+            res.on('data', (c) => { size += c.length; if (size > 1_000_000) { req.destroy(new Error('The provider answer is too large')); } else chunks.push(c); });
+            res.on('end', () => { try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8'))); } catch { reject(new Error('The provider answer was not JSON')); } });
+        });
+        req.on('timeout', () => req.destroy(new Error('The provider took too long')));
+        req.on('error', reject);
+        if (opts.body) req.write(opts.body);
+        req.end();
+    });
 }
 async function discover(issuer) {
     const hit = disco.get(issuer);
@@ -283,7 +325,7 @@ function createAuth({ readDb, writeDb, sessionSecret, demoReadonly = false }) {
                 if (req.query.error || !req.query.code) return failPage(res, 'The provider did not complete the sign-in.');
                 const pr = await provider(req.params.p);
                 if (!pr) return failPage(res, 'This sign-in method is not switched on.');
-                const tok = await getJson(pr.doc.token_endpoint, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' }, body: new URLSearchParams({ grant_type: 'authorization_code', code: String(req.query.code), redirect_uri: pr.redirect, client_id: pr.clientId, client_secret: pr.clientSecret, code_verifier: st.v }) });
+                const tok = await getJson(pr.doc.token_endpoint, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' }, body: new URLSearchParams({ grant_type: 'authorization_code', code: String(req.query.code), redirect_uri: pr.redirect, client_id: pr.clientId, client_secret: pr.clientSecret, code_verifier: st.v }).toString() });
                 const head = jwt.decode(tok.id_token || '', { complete: true })?.header;
                 const key = head?.kid && await signingKey(pr.doc, head.kid);
                 if (!key) throw new Error('unknown signing key');
